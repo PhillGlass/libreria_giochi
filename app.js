@@ -822,6 +822,7 @@ function detailHTML(g,msgHtml){
   if(r){
     info='<div class="dv-h">Da RAWG</div><dl class="facts">'+
       row('Uscita',esc(fmtDate(r.released)))+
+      row('Generi',(r.genres||[]).map(function(x){return '<span class="tag">'+esc(x)+'</span>'}).join(''))+
       row('Sviluppatore',esc((r.developers||[]).join(', ')))+
       row('Publisher',esc((r.publishers||[]).join(', ')))+
       row('Piattaforme',esc((r.platforms||[]).join(', ')))+
