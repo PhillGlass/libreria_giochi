@@ -340,9 +340,9 @@ function cardHTML(g){
    '<div class="gb"><h3>'+esc(g.name)+'</h3>'+(g.example?'<span class="ex">esempio</span>':'')+
    '<div class="meta">'+esc([g.platform,g.year].filter(Boolean).join(' · '))+'</div>'+
    ((g.genres||[]).length?'<div>'+(g.genres||[]).map(function(x){return '<span class="tag">'+esc(x)+'</span>'}).join('')+'</div>':'')+
-   (money2||bl?'<div class="meta">'+money2+(bl?' <span class="pill tone-info" title="'+esc(g.bundle)+'">'+esc(bl)+'</span>':'')+'</div>':'')+
+   (money2?'<div class="meta">'+money2+'</div>':'')+
    (d?'<div class="meta">'+d+' giorni di gioco</div>':'')+
-   (g.notes?'<p class="gn">'+esc(g.notes)+'</p>':'')+'</div></article>';
+   (g.notes?'<p class="gn gn2">'+esc(g.notes)+'</p>':'')+'</div></article>';
 }
 var BM={};
 function bundleKey(g){var b=(g.bundle||'').trim().toLowerCase();return (!b||b==='sì'||b==='si')?null:b}
