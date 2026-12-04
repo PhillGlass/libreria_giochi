@@ -211,3 +211,5 @@ tr.addrow:hover td{color:var(--ink)}
 .gc.add{border-style:dashed;justify-content:center;align-items:center;min-height:240px;color:var(--muted);font-weight:600;text-align:center;gap:6px}
 .gc.add:hover{color:var(--ink);border-color:var(--accent)}
 .gc.add .plus{font:700 40px/1 var(--font-display)}
+.mcchip{position:absolute;right:8px;bottom:8px;min-width:28px;text-align:center;font:700 12px var(--font-body);padding:2px 8px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.mcchip.hi{color:var(--ok);border-color:var(--ok)}.mcchip.mid{color:var(--warn);border-color:var(--warn)}.mcchip.lo{color:var(--bad);border-color:var(--bad)}

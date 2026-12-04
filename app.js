@@ -573,13 +573,11 @@ function wRowHTML(g){
 function wCardHTML(g){
   var r=g.rawg||{};
   var cv=g.cover?'<img class="cc" src="'+esc(g.cover)+'" alt="" loading="lazy">':'<div class="cc ph" aria-hidden="true">'+esc((g.name||'?').trim().charAt(0).toUpperCase())+'</div>';
-  var extra=[r.metacritic?'Metacritic '+r.metacritic:'',r.playtime?r.playtime+' h di durata media':''].filter(Boolean).join(' · ');
-  return '<article class="gc" data-id="'+esc(g.id)+'" tabindex="0"><div class="ccw">'+cv+(r.rating?'<span class="rbadge">★ '+(Math.round(r.rating*20)/10).toFixed(1)+'<small>/10</small></span>':'')+'</div>'+
+  var mc=r.metacritic?'<span class="mcchip '+(r.metacritic>=75?'hi':r.metacritic>=50?'mid':'lo')+'" title="Metacritic">'+r.metacritic+'</span>':'';
+  return '<article class="gc" data-id="'+esc(g.id)+'" tabindex="0"><div class="ccw">'+cv+(r.rating?'<span class="rbadge">★ '+(Math.round(r.rating*20)/10).toFixed(1)+'<small>/10</small></span>':'')+mc+'</div>'+
    '<div class="gb"><h3>'+esc(g.name)+'</h3>'+
    (g.year?'<div class="meta">'+esc(g.year)+'</div>':'')+
    ((g.genres||[]).length?'<div>'+tagsHTML(g.genres)+'</div>':'')+
-   (extra?'<div class="meta">'+esc(extra)+'</div>':'')+
-   ((r.tags||[]).length?'<div>'+tagsHTML(r.tags.slice(0,6))+'</div>':'')+
    (g.notes?'<p class="gn">'+esc(g.notes)+'</p>':'')+'</div></article>';
 }
 function ensureWishShell(){
