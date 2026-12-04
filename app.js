@@ -224,7 +224,7 @@ async function initStore(){
 /* ---------- Filtri e ordinamento ---------- */
 function viewFromHash(){return location.hash==='#statistiche'?'stats':location.hash==='#wishlist'?'wish':'lib'}
 var state={view:viewFromHash(),q:'',platform:[],status:[],genre:[],sort:'bought',dir:'desc',wq:'',wgenre:[],wsort:'added',wdir:'asc'};
-var SORTS=[['bought:desc','Acquisto: più recenti'],['bought:asc','Acquisto: più vecchi'],['name:asc','Nome A–Z'],['name:desc','Nome Z–A'],['rating:desc','Voto più alto'],['cost:desc','Costo più alto'],['cost:asc','Costo più basso'],['year:desc','Uscita: più recenti'],['days:desc','Più giorni di gioco'],['finished:desc','Finiti di recente']];
+var SORTS=[['bought:desc','Acquisto: più recenti'],['bought:asc','Acquisto: più vecchi'],['name:asc','Nome A–Z'],['name:desc','Nome Z–A'],['rating:desc','Voto più alto'],['meta:desc','Metacritic più alto'],['cost:desc','Costo più alto'],['cost:asc','Costo più basso'],['year:desc','Uscita: più recenti'],['days:desc','Più giorni di gioco'],['finished:desc','Finiti di recente']];
 state.layout='table';
 /* ---------- Filtri e vista memorizzati ---------- */
 var PREF_KEYS=['layout','q','platform','status','genre','sort','dir','wq','wgenre','wsort','wdir'];
@@ -271,6 +271,7 @@ function sortVal(g,k){
     case 'name':case 'platform':return (g[k]||'').toLowerCase();
     case 'status':return ST_KEYS.indexOf(g.status);
     case 'rating':return g.rating||null;
+    case 'meta':return (g.rawg&&g.rawg.metacritic)||null;
     case 'cost':return g.cost;
     case 'year':return g.year||null;
     case 'days':return daysOf(g);
@@ -302,7 +303,7 @@ function filtered(){
 function uniq(f,list){var s={};(list||games).forEach(function(g){f(g).forEach(function(v){if(v)s[v]=1})});return Object.keys(s).sort(function(a,b){return a.localeCompare(b,'it')})}
 
 /* ---------- Render ---------- */
-var COLS=[['name','Nome'],['platform','Piattaforma'],['status','Stato'],['rating','Voto','num'],['bought','Acquisto','num'],['cost','Costo','num'],['bundle','Bundle'],['year','Anno','num'],['genre','Genere'],['notes','Note'],['started','Iniziato','num'],['finished','Finito','num'],['days','Giorni','num']];
+var COLS=[['name','Nome'],['platform','Piattaforma'],['status','Stato'],['rating','Voto','num'],['meta','Metacritic','num'],['bought','Acquisto','num'],['cost','Costo','num'],['bundle','Bundle'],['year','Anno','num'],['genre','Genere'],['notes','Note'],['started','Iniziato','num'],['finished','Finito','num'],['days','Giorni','num']];
 function coverHTML(g){
   if(g.cover)return '<img class="cv" src="'+esc(g.cover)+'" alt="" loading="lazy">';
   return '<div class="cv ph" aria-hidden="true">'+esc((g.name||'?').trim().charAt(0).toUpperCase())+'</div>';
@@ -315,6 +316,7 @@ function rowHTML(g){
    '<td>'+esc(g.platform)+'</td>'+
    '<td><span class="pill tone-'+st.tone+'">'+st.label+'</span></td>'+
    '<td class="num">'+stars(g.rating)+'</td>'+
+   '<td class="num">'+mcHTML(g.rawg)+'</td>'+
    '<td class="num">'+fmtDate(g.bought)+'</td>'+
    '<td class="num">'+costCell(g)+'</td>'+
    '<td>'+(bl?'<span class="pill tone-info" title="'+esc(g.bundle)+'">'+esc(bl)+'</span>':'')+'</td>'+
@@ -336,7 +338,7 @@ function cardHTML(g){
   var bl=g.bundle?(String(g.bundle).toLowerCase()==='sì'||String(g.bundle).toLowerCase()==='si'?'Bundle':g.bundle):'';
   var cv=g.cover?'<img class="cc" src="'+esc(g.cover)+'" alt="" loading="lazy">':'<div class="cc ph" aria-hidden="true">'+esc((g.name||'?').trim().charAt(0).toUpperCase())+'</div>';
   var money2=[costCell(g),g.bought?fmtDate(g.bought):''].filter(Boolean).join(' · ');
-  return '<article class="gc" data-id="'+esc(g.id)+'" tabindex="0"><div class="ccw">'+cv+'<span class="pill tone-'+st.tone+'">'+st.label+'</span>'+(g.rating?'<span class="rbadge">★ '+g.rating+'<small>/10</small></span>':'')+'</div>'+
+  return '<article class="gc" data-id="'+esc(g.id)+'" tabindex="0"><div class="ccw">'+cv+'<span class="pill tone-'+st.tone+'">'+st.label+'</span>'+(g.rating?'<span class="rbadge">★ '+g.rating+'<small>/10</small></span>':'')+mcChip(g.rawg)+'</div>'+
    '<div class="gb"><h3>'+esc(g.name)+'</h3>'+(g.example?'<span class="ex">esempio</span>':'')+
    '<div class="meta">'+esc([g.platform,g.year].filter(Boolean).join(' · '))+'</div>'+
    ((g.genres||[]).length?'<div>'+(g.genres||[]).map(function(x){return '<span class="tag">'+esc(x)+'</span>'}).join('')+'</div>':'')+
@@ -436,7 +438,7 @@ function ensureLibShell(){
   $('#vCards').addEventListener('click',function(){setLayout('cards')});
   $('#tableArea').addEventListener('click',function(e){
     var sb=e.target.closest('th button');
-    if(sb){var k=sb.dataset.k;if(state.sort===k)state.dir=state.dir==='asc'?'desc':'asc';else{state.sort=k;state.dir=(k==='bought'||k==='rating'||k==='cost'||k==='finished'||k==='started')?'desc':'asc'}savePrefs();renderTable();return}
+    if(sb){var k=sb.dataset.k;if(state.sort===k)state.dir=state.dir==='asc'?'desc':'asc';else{state.sort=k;state.dir=(k==='bought'||k==='rating'||k==='meta'||k==='cost'||k==='finished'||k==='started')?'desc':'asc'}savePrefs();renderTable();return}
     var tr=e.target.closest('[data-id]');if(tr)openDetail(tr.dataset.id);
   });
   $('#tableArea').addEventListener('keydown',function(e){if(e.key==='Enter'){var tr=e.target.closest('[data-id]');if(tr)openDetail(tr.dataset.id)}});
@@ -569,6 +571,10 @@ function wRowHTML(g){
    '<td class="num">'+(r.playtime?fmtH(r.playtime)+' h':'')+'</td>'+
    '<td class="wrap">'+tagsHTML(r.tags)+'</td>'+
    '<td class="wrap">'+esc(g.notes)+'</td></tr>';
+}
+function mcChip(r){
+  if(!r||!r.metacritic)return '';
+  return '<span class="mcchip '+(r.metacritic>=75?'hi':r.metacritic>=50?'mid':'lo')+'" title="Metacritic">'+r.metacritic+'</span>';
 }
 function wCardHTML(g){
   var r=g.rawg||{};
