@@ -1014,6 +1014,22 @@ async function addHltb(raw,name,year){
     return {ok:false,msg:'HowLongToBeat non ha risposto ('+(e&&e.message||'errore')+'): la durata resta quella di RAWG.'};
   }
 }
+function timeModes(r){
+  var m=[];
+  if(r&&r.hltb){
+    if(r.hltb.main>0)m.push(['Storia principale',r.hltb.main]);
+    if(r.hltb.plus>0)m.push(['Con extra',r.hltb.plus]);
+    if(r.hltb.full>0)m.push(['100%',r.hltb.full]);
+  }
+  return m;
+}
+function timeTile(r){
+  if(!r||!r.playtime)return '';
+  var m=timeModes(r);
+  if(!m.length)return '<div class="sc"><span>Durata</span><b>'+fmtH(r.playtime)+' h</b><small>secondo RAWG</small></div>';
+  if(m.length===1)return '<div class="sc"><span>Durata</span><b>'+fmtH(m[0][1])+' h</b><small>HowLongToBeat · '+m[0][0]+'</small></div>';
+  return '<button type="button" class="sc sc-cycle" id="dvTime" title="Tocca per cambiare: storia principale, con extra, 100%"><span>Durata</span><b>'+fmtH(m[0][1])+' h</b><small>HowLongToBeat · '+m[0][0]+' ↻</small></button>';
+}
 function fmtDT(ts){var d=new Date(ts);return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear()}
 function detailHTML(g,msgHtml){
   var W=!!g.wishlist,r=g.rawg,st=STATUS[g.status]||STATUS.unplayed,d=daysOf(g),ec=effCost(g);
@@ -1028,7 +1044,7 @@ function detailHTML(g,msgHtml){
     (!W&&g.rating?'<div class="sc"><span>Il tuo voto</span><b>'+g.rating+'<small style="display:inline"> /10</small></b></div>':'')+
     (r&&r.rating?'<div class="sc"><span>Voto RAWG</span><b>'+(Math.round(r.rating*20)/10).toFixed(1)+'<small style="display:inline"> /10</small></b><small>'+r.ratingsCount+' voti</small></div>':'')+
     (r&&r.metacritic?'<div class="sc '+(r.metacritic>=75?'mc-hi':r.metacritic>=50?'mc-mid':'mc-lo')+'"><span>Metacritic</span><b>'+r.metacritic+'</b></div>':'')+
-    (r&&r.playtime?'<div class="sc"><span>Durata</span><b>'+fmtH(r.playtime)+' h</b><small>'+(r.hltb?'HowLongToBeat, storia principale'+(r.hltb.plus?' · con extra '+fmtH(r.hltb.plus)+' h':'')+(r.hltb.full?' · 100% '+fmtH(r.hltb.full)+' h':''):'secondo RAWG')+'</small></div>':'')+'</div>';
+    timeTile(r)+'</div>';
   function row(k,v){return v?'<dt>'+k+'</dt><dd>'+v+'</dd>':''}
   var bl=g.bundle?(String(g.bundle).toLowerCase()==='sì'||String(g.bundle).toLowerCase()==='si'?'Sì':esc(g.bundle)):'';
   var bk=bundleKey(g),others=bk?games.filter(function(x){return x.id!==g.id&&bundleKey(x)===bk}).sort(function(a,b){return a.name.localeCompare(b.name,'it')}):[];
@@ -1085,6 +1101,15 @@ function drawDetail(g,msgHtml,isErr){
     var img=$('#dvImg');if(!img){$('#dvHero').innerHTML='<img id="dvImg" alt="">';img=$('#dvImg')}
     img.src=b.dataset.img;$$('.dv-shots button',panel).forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
   }});
+  var tt=$('#dvTime');
+  if(tt){
+    var tm=timeModes(g.rawg),ti=0;
+    tt.onclick=function(){
+      ti=(ti+1)%tm.length;
+      $('b',tt).textContent=fmtH(tm[ti][1])+' h';
+      $('small',tt).textContent='HowLongToBeat · '+tm[ti][0]+' ↻';
+    };
+  }
   $('#dvFetch').onclick=function(){fetchDetail(g)};
   $$('[data-open]',panel).forEach(function(b){b.onclick=function(){
     var o=games.find(function(x){return x.id===b.dataset.open});
