@@ -1010,8 +1010,15 @@ async function hltbLookup(name,year){
 async function addHltb(raw,name,year){
   try{
     var h=await hltbLookup(name,year);
-    var hours=h&&h.found?(h.main>0?h.main:(h.plus>0?h.plus:h.full)):0;
-    if(!(hours>0))return {ok:false,msg:'HowLongToBeat non ha una durata affidabile per questo gioco: resta quella di RAWG.'};
+    if(!h||!h.found){
+      var cand=h&&h.candidates&&h.candidates.length?' (ha trovato: '+h.candidates.join(', ')+')':'';
+      return {ok:false,msg:'HowLongToBeat non ha una corrispondenza per «'+name+'»'+cand+': resta la durata di RAWG.'};
+    }
+    var hours=h.main>0?h.main:(h.plus>0?h.plus:h.full);
+    if(!(hours>0)){
+      var rk=h.raw?Object.keys(h.raw).join(', '):'';
+      return {ok:false,msg:'Trovato su HowLongToBeat («'+(h.name||name)+'», id '+h.id+') ma senza ore utilizzabili'+(rk?' (campi con dati: '+rk+')':' (nessun campo di durata valorizzato)')+': resta la durata di RAWG.'};
+    }
     raw.hltb={id:h.id,name:h.name||'',main:h.main||0,plus:h.plus||0,full:h.full||0,fetchedAt:Date.now()};
     raw.playtime=Math.round(hours*10)/10;
     return {ok:true,msg:'Durata da HowLongToBeat: '+fmtH(raw.playtime)+' h.'};
