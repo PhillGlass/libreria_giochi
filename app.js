@@ -520,7 +520,7 @@ function renderTable(){
 }
 
 /* ---------- Wishlist ---------- */
-var WCOLS=[['name','Nome'],['year','Anno','num'],['genre','Genere'],['rrating','Voto RAWG','num'],['meta','Metacritic','num'],['playtime','Durata media','num'],['tags','Tag'],['notes','Note']];
+var WCOLS=[['name','Nome'],['year','Anno','num'],['genre','Genere'],['rrating','Voto RAWG','num'],['meta','Metacritic','num'],['playtime','Durata','num'],['tags','Tag'],['notes','Note']];
 var WSORTS=[['added:asc','Ordine di inserimento'],['added:desc','Inseriti di recente prima'],['name:asc','Nome A–Z'],['name:desc','Nome Z–A'],['rrating:desc','Voto RAWG più alto'],['meta:desc','Metacritic più alto'],['playtime:asc','Durata: più breve'],['playtime:desc','Durata: più lunga'],['year:desc','Uscita: più recenti']];
 function wSortVal(g,k){
   var r=g.rawg||{};
@@ -566,7 +566,7 @@ function wRowHTML(g){
    '<td>'+tagsHTML(g.genres)+'</td>'+
    '<td class="num">'+(r.rating?stars(Math.round(r.rating*20)/10):'')+'</td>'+
    '<td class="num">'+mcHTML(r)+'</td>'+
-   '<td class="num">'+(r.playtime?r.playtime+' h':'')+'</td>'+
+   '<td class="num">'+(r.playtime?fmtH(r.playtime)+' h':'')+'</td>'+
    '<td class="wrap">'+tagsHTML(r.tags)+'</td>'+
    '<td class="wrap">'+esc(g.notes)+'</td></tr>';
 }
@@ -884,10 +884,13 @@ function openForm(id,obj,opts){
         try{
           var det=await rawgDetails(r.id);
           if(!$('#fName'))return;
+          $('#onlineNote').textContent='Recupero la durata da HowLongToBeat…';
+          var hs=await addHltb(det,det.name||r.name,det.released?Number(det.released.slice(0,4)):(r.year||''));
+          if(!$('#fName'))return;
           rawgObj=det;
           if(!cover&&det.image){cover=det.image;$('#fCoverUrl').value=cover;prev()}
           if(!$('#fYear').value&&det.released)$('#fYear').value=det.released.slice(0,4);
-          $('#onlineNote').textContent='Scheda completa recuperata. Controlla e salva.';
+          $('#onlineNote').textContent='Scheda completa recuperata. '+hs.msg+' Controlla e salva.';
         }catch(e){
           if(!$('#fName'))return;
           rawgObj=null;
@@ -986,6 +989,31 @@ async function rawgDetails(id){
     website:d.website||'',reddit:d.reddit_url||'',image:d.background_image||'',screenshots:shots,trailer:trailer
   };
 }
+/* ---------- Durata da HowLongToBeat (tramite Edge Function "hltb" su Supabase) ---------- */
+function fmtH(h){return (Math.round(Number(h)*10)/10).toString().replace('.',',')}
+async function hltbLookup(name,year){
+  if(!sb||!session){var e0=new Error('login');e0.code='login';throw e0}
+  var r=await sb.functions.invoke('hltb',{body:{q:name,year:year||null}});
+  if(r.error){var e1=new Error(r.error.message||'funzione non raggiungibile');e1.code='fn';throw e1}
+  var d=r.data||{};
+  if(d.error){var e2=new Error(d.error);e2.code='hltb';throw e2}
+  return d;
+}
+/* Mette la durata HLTB (storia principale) in raw.playtime al posto di quella di RAWG.
+   Non lancia mai: restituisce un testo da mostrare. ok=true se la durata è stata sostituita. */
+async function addHltb(raw,name,year){
+  try{
+    var h=await hltbLookup(name,year);
+    var hours=h&&h.found?(h.main>0?h.main:(h.plus>0?h.plus:h.full)):0;
+    if(!(hours>0))return {ok:false,msg:'HowLongToBeat non ha una durata affidabile per questo gioco: resta quella di RAWG.'};
+    raw.hltb={id:h.id,name:h.name||'',main:h.main||0,plus:h.plus||0,full:h.full||0,fetchedAt:Date.now()};
+    raw.playtime=Math.round(hours*10)/10;
+    return {ok:true,msg:'Durata da HowLongToBeat: '+fmtH(raw.playtime)+' h.'};
+  }catch(e){
+    if(e&&e.code==='login')return {ok:false,msg:'Per la durata da HowLongToBeat devi accedere: per ora resta quella di RAWG.'};
+    return {ok:false,msg:'HowLongToBeat non ha risposto ('+(e&&e.message||'errore')+'): la durata resta quella di RAWG.'};
+  }
+}
 function fmtDT(ts){var d=new Date(ts);return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear()}
 function detailHTML(g,msgHtml){
   var W=!!g.wishlist,r=g.rawg,st=STATUS[g.status]||STATUS.unplayed,d=daysOf(g),ec=effCost(g);
@@ -1000,7 +1028,7 @@ function detailHTML(g,msgHtml){
     (!W&&g.rating?'<div class="sc"><span>Il tuo voto</span><b>'+g.rating+'<small style="display:inline"> /10</small></b></div>':'')+
     (r&&r.rating?'<div class="sc"><span>Voto RAWG</span><b>'+(Math.round(r.rating*20)/10).toFixed(1)+'<small style="display:inline"> /10</small></b><small>'+r.ratingsCount+' voti</small></div>':'')+
     (r&&r.metacritic?'<div class="sc '+(r.metacritic>=75?'mc-hi':r.metacritic>=50?'mc-mid':'mc-lo')+'"><span>Metacritic</span><b>'+r.metacritic+'</b></div>':'')+
-    (r&&r.playtime?'<div class="sc"><span>Durata media</span><b>'+r.playtime+' h</b><small>secondo RAWG</small></div>':'')+'</div>';
+    (r&&r.playtime?'<div class="sc"><span>Durata</span><b>'+fmtH(r.playtime)+' h</b><small>'+(r.hltb?'HowLongToBeat, storia principale'+(r.hltb.plus?' · con extra '+fmtH(r.hltb.plus)+' h':'')+(r.hltb.full?' · 100% '+fmtH(r.hltb.full)+' h':''):'secondo RAWG')+'</small></div>':'')+'</div>';
   function row(k,v){return v?'<dt>'+k+'</dt><dd>'+v+'</dd>':''}
   var bl=g.bundle?(String(g.bundle).toLowerCase()==='sì'||String(g.bundle).toLowerCase()==='si'?'Sì':esc(g.bundle)):'';
   var bk=bundleKey(g),others=bk?games.filter(function(x){return x.id!==g.id&&bundleKey(x)===bk}).sort(function(a,b){return a.name.localeCompare(b.name,'it')}):[];
@@ -1027,16 +1055,17 @@ function detailHTML(g,msgHtml){
       ((r.tags||[]).length?'<div class="dv-h">Tag</div><div>'+r.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>'}).join('')+'</div>':'');
   }
   var links=[];
+  if(r&&r.hltb&&r.hltb.id)links.push('<a href="https://howlongtobeat.com/game/'+encodeURIComponent(r.hltb.id)+'" target="_blank" rel="noopener noreferrer">Scheda su HowLongToBeat</a>');
   if(r&&r.slug)links.push('<a href="https://rawg.io/games/'+encodeURIComponent(r.slug)+'" target="_blank" rel="noopener noreferrer">Scheda su RAWG</a>');
   if(r&&safeUrl(r.website))links.push('<a href="'+esc(r.website)+'" target="_blank" rel="noopener noreferrer">Sito ufficiale</a>');
   if(r&&safeUrl(r.reddit))links.push('<a href="'+esc(r.reddit)+'" target="_blank" rel="noopener noreferrer">Subreddit</a>');
   var notes=g.notes?'<div class="dv-h">Le tue note</div><div class="dv-desc">'+esc(g.notes)+'</div>':'';
-  var btnLabel=r?'Aggiorna dati RAWG':'Recupera dati da RAWG';
+  var btnLabel=r?'Aggiorna dati':'Recupera dati';
   return '<div class="dv-top"><div><h2>'+esc(g.name)+(g.example?' <span class="ex">esempio</span>':'')+'</h2><div class="meta">'+esc([g.platform,g.year||(r&&r.released?r.released.slice(0,4):'')].filter(Boolean).join(' · '))+'</div></div><button class="btn" type="button" id="dvClose">Chiudi</button></div>'+
     '<div class="dv-grid"><div><div class="dv-hero" id="dvHero">'+hero+'</div>'+shots+trailer+'</div>'+
     '<div>'+scores+mine+info+(links.length?'<div class="dv-h">Link</div><div class="dv-links">'+links.join('')+'</div>':'')+notes+'</div></div>'+
     '<div class="dv-msg" id="dvMsg" role="status">'+(msgHtml||'')+'</div>'+
-    (r?'<div class="dv-attr">Dati forniti da <a href="https://rawg.io" target="_blank" rel="noopener noreferrer">RAWG</a>, aggiornati il '+fmtDT(r.fetchedAt)+'.</div>':'')+
+    (r?'<div class="dv-attr">Dati forniti da <a href="https://rawg.io" target="_blank" rel="noopener noreferrer">RAWG</a>'+(r.hltb?' e <a href="https://howlongtobeat.com" target="_blank" rel="noopener noreferrer">HowLongToBeat</a> (durata)':'')+', aggiornati il '+fmtDT(r.fetchedAt)+'.</div>':'')+
     '<div class="foot"><div class="grp"><button class="btn" type="button" id="dvFetch">'+btnLabel+'</button></div><div class="grp">'+(W?'<button class="btn primary" type="button" id="dvBuy">Segna come acquistato</button>':'')+'<button class="btn'+(W?'':' primary')+'" type="button" id="dvEdit">Modifica</button></div></div>';
 }
 function openDetail(id){
@@ -1082,12 +1111,14 @@ async function fetchDetail(g,forcedId){
       }
     }
     var raw=await rawgDetails(id);
+    msg.textContent='Recupero la durata da HowLongToBeat…';
+    var hs=await addHltb(raw,raw.name||g.name,g.year||(raw.released?Number(raw.released.slice(0,4)):''));
     var g2=Object.assign({},g,{rawgId:id,rawg:raw});
     if(!g2.cover&&raw.image)g2.cover=raw.image;
     if(!g2.year&&raw.released)g2.year=Number(raw.released.slice(0,4));
     if(!(g2.genres&&g2.genres.length)&&raw.genres.length)g2.genres=raw.genres.slice();
     await saveGame(g2);
-    drawDetail(g2,'Dati aggiornati.');
+    drawDetail(g2,'Dati aggiornati. '+esc(hs.msg),!hs.ok);
   }catch(e){
     var m=e&&e.status===401?'Chiave RAWG non valida.':e&&e.status===429?'Limite di richieste RAWG raggiunto. Riprova più tardi.':e&&e.name==='AbortError'?'RAWG non risponde. Riprova.':'Recupero non riuscito. Controlla la chiave e la connessione.';
     var b2=$('#dvFetch');if(b2)b2.disabled=false;
