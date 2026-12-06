@@ -303,7 +303,7 @@ function filtered(){
 function uniq(f,list){var s={};(list||games).forEach(function(g){f(g).forEach(function(v){if(v)s[v]=1})});return Object.keys(s).sort(function(a,b){return a.localeCompare(b,'it')})}
 
 /* ---------- Render ---------- */
-var COLS=[['name','Nome'],['platform','Piattaforma'],['status','Stato'],['rating','Voto','num'],['meta','Metacritic','num'],['bought','Acquisto','num'],['cost','Costo','num'],['bundle','Bundle'],['year','Anno','num'],['genre','Genere'],['notes','Note'],['started','Iniziato','num'],['finished','Finito','num'],['days','Giorni','num']];
+var COLS=[['name','Nome'],['platform','Platform'],['status','Stato'],['rating','Voto','num'],['meta','Metacritic','num'],['bought','Acquisto','num'],['cost','Costo','num'],['bundle','Bundle'],['year','Anno','num'],['genre','Genere'],['notes','Note'],['started','Iniziato','num'],['finished','Finito','num'],['days','Giorni','num']];
 function coverHTML(g){
   if(g.cover)return '<img class="cv" src="'+esc(g.cover)+'" alt="" loading="lazy">';
   return '<div class="cv ph" aria-hidden="true">'+esc((g.name||'?').trim().charAt(0).toUpperCase())+'</div>';
