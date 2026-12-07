@@ -1030,7 +1030,7 @@ async function addHltb(raw,name,year){
 function timeModes(r){
   var m=[];
   if(r&&r.hltb){
-    if(r.hltb.main>0)m.push(['Storia principale',r.hltb.main]);
+    if(r.hltb.main>0)m.push(['Base',r.hltb.main]);
     if(r.hltb.plus>0)m.push(['Con extra',r.hltb.plus]);
     if(r.hltb.full>0)m.push(['100%',r.hltb.full]);
   }
@@ -1041,7 +1041,7 @@ function timeTile(r){
   var m=timeModes(r);
   if(!m.length)return '<div class="sc"><span>Durata</span><b>'+fmtH(r.playtime)+' h</b><small>secondo RAWG</small></div>';
   if(m.length===1)return '<div class="sc"><span>Durata</span><b>'+fmtH(m[0][1])+' h</b><small>'+m[0][0]+'</small></div>';
-  return '<button type="button" class="sc sc-cycle" id="dvTime" title="Tocca per cambiare: storia principale, con extra, 100%"><span>Durata</span><b>'+fmtH(m[0][1])+' h</b><small>'+m[0][0]+' ↻</small></button>';
+  return '<button type="button" class="sc sc-cycle" id="dvTime" title="Tocca per cambiare: base, con extra, 100%"><span>Durata</span><b>'+fmtH(m[0][1])+' h</b><small>'+m[0][0]+' ↻</small></button>';
 }
 function fmtDT(ts){var d=new Date(ts);return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear()}
 function detailHTML(g,msgHtml){
