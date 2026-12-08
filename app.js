@@ -757,6 +757,7 @@ function openForm(id,obj,opts){
   g=g||{name:'',platform:'',status:'unplayed',rating:null,bought:'',cost:null,bundle:'',year:'',genres:[],notes:'',started:'',finished:'',days:null,cover:''};
   var W=!!g.wishlist||(isNew&&!!opts.wishlist),conv=!!opts.convert;
   var rawgObj=g.rawg||null;
+  var steamObj=g.steam||null,steamFor=g.name||'';
   var cover=g.cover||'';
   var rawgId=g.rawgId||'';
   var plats=PLATFORMS.slice();games.forEach(function(x){if(x.platform&&plats.indexOf(x.platform)<0)plats.unshift(x.platform)});
@@ -766,7 +767,7 @@ function openForm(id,obj,opts){
   var bundleNames=Object.keys(BM).map(function(k){return BM[k].name});
   var html='<h2>'+(conv?'Segna come acquistato':W?(isNew?'Nuovo gioco in wishlist':'Modifica gioco in wishlist'):(isNew?'Nuovo gioco':'Modifica gioco'))+'</h2><form id="gf" novalidate><div class="grid">'+
    '<label class="f full"><span>Nome *</span><input id="fName" value="'+esc(g.name)+'" autocomplete="off"><div class="err" id="errName"></div><div class="note" id="dupNote"></div></label>'+
-   '<div class="full"><div class="seg"><button class="btn" type="button" id="btnOnline">Cerca dati online</button><span class="note" id="onlineNote">Recupera copertina, genere e anno da RAWG.</span></div><div class="results" id="results"></div></div>'+
+   '<div class="full"><div class="seg"><button class="btn" type="button" id="btnOnline">Cerca dati online</button><span class="note" id="onlineNote">Recupera tutta la scheda: dati RAWG e durata da HowLongToBeat.</span></div><div class="results" id="results"></div></div>'+
    '<label class="f"><span>Piattaforma</span><input id="fPlatform" list="dlPlat" value="'+esc(g.platform)+'"><datalist id="dlPlat">'+plats.map(function(p){return '<option value="'+esc(p)+'">'}).join('')+'</datalist></label>'+
    '<label class="f"><span>Stato</span><select id="fStatus">'+ST_KEYS.map(function(k){return '<option value="'+k+'"'+(g.status===k?' selected':'')+'>'+STATUS[k].label+'</option>'}).join('')+'</select></label>'+
    '<label class="f"><span>Voto</span><select id="fRating"><option value="">Nessun voto</option>'+[1,2,3,4,5,6,7,8,9,10].map(function(r){return '<option value="'+r+'"'+(g.rating===r?' selected':'')+'>'+r+' / 10</option>'}).join('')+'</select></label>'+
@@ -786,7 +787,7 @@ function openForm(id,obj,opts){
     if(W){
       ['fPlatform','fStatus','fRating','fBought','fCost','fBundle','fStarted','fFinished','fDays'].forEach(function(i){var el=$('#'+i),lab=el&&el.closest('label.f');if(lab)lab.remove()});
       $$('#gf .grid > div:empty').forEach(function(d){d.remove()});
-      $('#onlineNote').textContent='Recupera copertina, generi, anno e tutta la scheda da RAWG.';
+      $('#onlineNote').textContent='Recupera tutta la scheda: dati RAWG, durata da HowLongToBeat e prezzo da Steam.';
     }
     function prev(){$('#cvPrev').innerHTML=cover?'<img class="cv" src="'+esc(cover)+'" alt="">':'<div class="cv ph" aria-hidden="true">'+esc((($('#fName').value||'?').trim().charAt(0)||'?').toUpperCase())+'</div>'}
     function dayNote(){var a=daysBetween($('#fStarted').value,$('#fFinished').value);$('#daysNote').textContent=a!=null?'Calcolati dalle date: '+a:'Vuoto = calcolo automatico dalle date.'}
@@ -895,10 +896,10 @@ function openForm(id,obj,opts){
       $('#fName').value=r.name;checkDup();
       if(r.id)rawgId=r.id;
       if(r.year)$('#fYear').value=r.year;
-      if(r.genres.length)$('#fGenres').value=r.genres.join(', ');
+      mergeGenres(r.genres);
       if(r.cover){cover=r.cover;$('#fCoverUrl').value=r.cover;prev()}
       $('#results').innerHTML='';
-      if(W&&r.id){
+      if(r.id){
         $('#onlineNote').textContent='Recupero la scheda completa…';
         try{
           var det=await rawgDetails(r.id);
@@ -906,10 +907,18 @@ function openForm(id,obj,opts){
           $('#onlineNote').textContent='Recupero la durata da HowLongToBeat…';
           var hs=await addHltb(det,det.name||r.name,det.released?Number(det.released.slice(0,4)):(r.year||''));
           if(!$('#fName'))return;
+          var ss=null;
+          if(W){
+            $('#onlineNote').textContent='Recupero il prezzo da Steam…';
+            ss=await steamLookup(det.name||r.name,det.released?Number(det.released.slice(0,4)):(r.year||''));
+            if(!$('#fName'))return;
+            steamObj=ss.obj;steamFor=$('#fName').value.trim();
+          }
           rawgObj=det;
+          mergeGenres(det.genres);
           if(!cover&&det.image){cover=det.image;$('#fCoverUrl').value=cover;prev()}
           if(!$('#fYear').value&&det.released)$('#fYear').value=det.released.slice(0,4);
-          $('#onlineNote').textContent='Scheda completa recuperata. '+hs.msg+' Controlla e salva.';
+          $('#onlineNote').textContent='Scheda completa recuperata. '+hs.msg+(ss?' '+ss.msg:'')+' Controlla e salva.';
         }catch(e){
           if(!$('#fName'))return;
           rawgObj=null;
@@ -927,7 +936,7 @@ function openForm(id,obj,opts){
           genres:$('#fGenres').value.split(',').map(function(s){return s.trim()}).filter(Boolean),
           notes:$('#fNotes').value.trim(),cover:cover||'',rawgId:rawgId||'',
           rawg:(rawgObj&&rawgId&&String(rawgObj.id)===String(rawgId))?rawgObj:null,example:false,
-          steam:(g.steam&&g.name===name)?g.steam:null};
+          steam:(steamObj&&steamFor===name)?steamObj:null};
         var bw=$('#btnSave');bw.disabled=true;
         try{await saveGame(wg);closeModal();toast(isNew?'Aggiunto alla wishlist':'Modifiche salvate');setTimeout(steamAutoCheck,400)}catch(err){bw.disabled=false}
         return;
@@ -940,7 +949,7 @@ function openForm(id,obj,opts){
         year:$('#fYear').value?Number($('#fYear').value):'',
         genres:$('#fGenres').value.split(',').map(function(s){return s.trim()}).filter(Boolean),
         notes:$('#fNotes').value.trim(),started:$('#fStarted').value,finished:$('#fFinished').value,
-        days:$('#fDays').value===''?null:Number($('#fDays').value),cover:cover||'',rawgId:rawgId||'',rawg:(rawgId&&g.rawg&&g.rawg.id===rawgId)?g.rawg:null,example:false
+        days:$('#fDays').value===''?null:Number($('#fDays').value),cover:cover||'',rawgId:rawgId||'',rawg:(rawgObj&&rawgId&&String(rawgObj.id)===String(rawgId))?rawgObj:null,example:false
       };
       var b=$('#btnSave');b.disabled=true;
       try{await saveGame(ng);closeModal();toast(conv?'Spostato in Collezione':isNew?'Gioco aggiunto':'Modifiche salvate')}catch(err){b.disabled=false}
@@ -960,6 +969,14 @@ function fileToCover(file){
 }
 
 /* ---------- Recupero dati online (RAWG) ---------- */
+function mergeGenres(list){
+  var el=$('#fGenres');
+  if(!el||!list||!list.length)return;
+  var cur=el.value.split(',').map(function(x){return x.trim()}).filter(Boolean);
+  var low=cur.map(function(x){return x.toLowerCase()});
+  list.forEach(function(x){var k=String(x).toLowerCase();if(low.indexOf(k)<0){cur.push(x);low.push(k)}});
+  el.value=cur.join(', ');
+}
 async function onlineSearch(q,apply){
   var note=$('#onlineNote'),res=$('#results');
   if(!q){note.textContent='Scrivi prima il nome del gioco.';return}
@@ -1079,6 +1096,30 @@ function steamTile(g){
   var sale=steamSale(g);
   return '<div class="sc'+(sale?' sale-tile':'')+'"><span>Steam</span><b>'+esc(fmtMoney(s.final,s.currency))+'</b><small>'+(sale?'-'+sale.discount+'% · era '+esc(fmtMoney(s.initial,s.currency)):'prezzo pieno')+'</small></div>';
 }
+/* Trasforma la risposta della funzione nel dato salvato sul gioco. prev serve a ricordare l'avviso offerta già mostrato. */
+function steamBuild(x,prev,now){
+  var n;
+  if(x.found){
+    n={found:true,appid:x.appid,name:x.name||prev.name||'',free:!!x.free,checkedAt:now};
+    if(!x.free){n.currency=x.currency;n.initial=x.initial;n.final=x.final;n.discount=x.discount||0}
+    n.notified=(!x.free&&n.discount>0&&prev.notified===steamSaleKey(n))?prev.notified:'';
+  }else n={found:false,checkedAt:now,notified:''};
+  return n;
+}
+/* Prezzo Steam di un solo gioco (per il modulo di inserimento). Non lancia mai: restituisce {obj,msg}. */
+async function steamLookup(name,year){
+  if(!sb||!session)return {obj:null,msg:'Per il prezzo Steam devi accedere.'};
+  try{
+    var r=await sb.functions.invoke('steam-prices',{body:{cc:'it',items:[{id:'x',name:name,year:year||'',appid:0}]}});
+    if(r.error)throw new Error(r.error.message||'funzione non raggiungibile');
+    var d=r.data||{};
+    if(d.error)throw new Error(d.error);
+    var x=(d.results||{}).x;
+    if(!x||x.error)throw new Error((x&&x.error)||'nessuna risposta');
+    var o=steamBuild(x,{},Date.now());
+    return {obj:o,msg:o.found?(o.free?'Su Steam non c\'è un prezzo.':'Prezzo Steam: '+fmtMoney(o.final,o.currency)+(o.discount>0?' (-'+o.discount+'%)':'')+'.'):'Gioco non trovato su Steam.'};
+  }catch(e){return {obj:null,msg:'Prezzo Steam non recuperato ('+errMsg(e)+').'}}
+}
 /* Aggiorna i prezzi dei giochi indicati. Salva i risultati a ogni gruppo di 25. Lancia un errore se la funzione non risponde. */
 async function steamRefresh(list){
   var now=Date.now();
@@ -1092,13 +1133,7 @@ async function steamRefresh(list){
     batch.forEach(function(g){
       var x=(d.results||{})[g.id];
       if(!x||x.error)return; /* errore su questo gioco: non segno il controllo, riprovo alla prossima apertura */
-      var prev=g.steam||{},n;
-      if(x.found){
-        n={found:true,appid:x.appid,name:x.name||prev.name||'',free:!!x.free,checkedAt:now};
-        if(!x.free){n.currency=x.currency;n.initial=x.initial;n.final=x.final;n.discount=x.discount||0}
-        n.notified=(!x.free&&n.discount>0&&prev.notified===steamSaleKey(n))?prev.notified:'';
-      }else n={found:false,checkedAt:now,notified:''};
-      g.steam=n;changed.push(g);
+      g.steam=steamBuild(x,g.steam||{},now);changed.push(g);
     });
     await saveMany(changed);
   }
